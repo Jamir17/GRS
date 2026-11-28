@@ -10,8 +10,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.gestion_residuos_g2.data.model.PuntoCoordenada
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
+import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.MapTileIndex
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
@@ -24,22 +26,36 @@ fun MapaRecorridoOsm(
 ) {
     val contexto = LocalContext.current
 
-    // Inicializar configuración de caché de osmdroid una vez
     remember {
-        Configuration.getInstance().load(
-            contexto,
-            PreferenceManager.getDefaultSharedPreferences(contexto)
-        )
-        Configuration.getInstance().userAgentValue = contexto.packageName
+        val config = Configuration.getInstance()
+        config.load(contexto, PreferenceManager.getDefaultSharedPreferences(contexto))
+        config.userAgentValue = "GestionResiduosConductor/1.0"
         true
+    }
+
+    // Proveedor Esri World Street Map (gratuito, sin API Key y sin bloqueo en Android)
+    // Nota: Esri usa el orden /{z}/{y}/{x} en su URL
+    val fuenteMapaEsri: OnlineTileSourceBase = remember {
+        object : XYTileSource(
+            "EsriWorldStreetMap",
+            0, 19, 256, ".jpg",
+            arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/")
+        ) {
+            override fun getTileURLString(pMapTileIndex: Long): String {
+                val zoom = MapTileIndex.getZoom(pMapTileIndex)
+                val x = MapTileIndex.getX(pMapTileIndex)
+                val y = MapTileIndex.getY(pMapTileIndex)
+                return "$baseUrl$zoom/$y/$x"
+            }
+        }
     }
 
     val mapView = remember {
         MapView(contexto).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
+            setTileSource(fuenteMapaEsri)
             setMultiTouchControls(true)
             controller.setZoom(16.0)
-            // Coordenada por defecto (José Leonardo Ortiz / Chiclayo)
+            // Coordenada inicial en Chiclayo / José Leonardo Ortiz
             controller.setCenter(GeoPoint(-6.7625, -79.8444))
         }
     }
@@ -59,7 +75,6 @@ fun MapaRecorridoOsm(
             if (puntos.isNotEmpty()) {
                 val geoPoints = puntos.map { GeoPoint(it.latitud, it.longitud) }
 
-                // Dibujar la línea azul de la ruta
                 val linea = Polyline().apply {
                     setPoints(geoPoints)
                     outlinePaint.color = Color.parseColor("#0D6EFD")
@@ -67,7 +82,6 @@ fun MapaRecorridoOsm(
                 }
                 mapa.overlays.add(linea)
 
-                // Marcador de inicio
                 val marcadorInicio = Marker(mapa).apply {
                     position = geoPoints.first()
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
@@ -75,7 +89,6 @@ fun MapaRecorridoOsm(
                 }
                 mapa.overlays.add(marcadorInicio)
 
-                // Marcador final o actual
                 if (geoPoints.size > 1) {
                     val marcadorFin = Marker(mapa).apply {
                         position = geoPoints.last()
@@ -85,7 +98,6 @@ fun MapaRecorridoOsm(
                     mapa.overlays.add(marcadorFin)
                 }
 
-                // Centrar cámara en el último punto registrado
                 mapa.controller.animateTo(geoPoints.last())
             }
 
