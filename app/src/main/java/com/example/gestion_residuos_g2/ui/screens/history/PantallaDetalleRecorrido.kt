@@ -79,9 +79,13 @@ fun PantallaDetalleRecorrido(
 
                         Card(shape = RoundedCornerShape(14.dp)) {
                             Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    EtiquetaDato("Inicio", rec.horaInicio)
-                                    EtiquetaDato("Fin", rec.horaFin ?: "-")
+                                Row(Modifier.fillMaxWidth()) {
+                                    Box(Modifier.weight(1f)) {
+                                        EtiquetaDato("Inicio", rec.horaInicio)
+                                    }
+                                    Box(Modifier.weight(1f)) {
+                                        EtiquetaDato("Fin", rec.horaFin ?: "-")
+                                    }
                                 }
                                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                                 EtiquetaDato("Observación", rec.observacion)
